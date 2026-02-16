@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Operations Management — Polar Diagram Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,500;0,9..40,700;1,9..40,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0e17;
+  --surface: #111827;
+  --surface2: #1a2236;
+  --border: #1e293b;
+  --text: #e2e8f0;
+  --text-muted: #64748b;
+  --accent-cost: #f59e0b;
+  --accent-quality: #10b981;
+  --accent-speed: #3b82f6;
+  --accent-depend: #8b5cf6;
+  --accent-flex: #ec4899;
+  --accent-glow: #6366f1;
+  --gear-track: #1e293b;
+  --gear-fill: #6366f1;
+  --vol: #f59e0b;
+  --var: #10b981;
+  --vari: #3b82f6;
+  --vis: #ec4899;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Subtle grid background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: 
+    radial-gradient(circle at 20% 30%, rgba(99,102,241,0.06) 0%, transparent 50%),
+    radial-gradient(circle at 80% 70%, rgba(236,72,153,0.04) 0%, transparent 50%),
+    linear-gradient(rgba(30,41,59,0.3) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30,41,59,0.3) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+header {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 40px 20px 20px;
+}
+
+header h1 {
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  background: linear-gradient(135deg, #e2e8f0, #6366f1, #ec4899);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+header p {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin-top: 6px;
+  font-style: italic;
+}
+
+/* Scenario selector */
+.scenario-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 20px 20px;
+  flex-wrap: wrap;
+}
+
+.scenario-btn {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.7rem;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.3s;
+  letter-spacing: 0.5px;
+}
+
+.scenario-btn:hover { border-color: var(--accent-glow); color: var(--text); }
+.scenario-btn.active {
+  border-color: var(--accent-glow);
+  background: rgba(99,102,241,0.15);
+  color: #fff;
+  box-shadow: 0 0 20px rgba(99,102,241,0.15);
+}
+
+/* Main layout */
+.main-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 320px 1fr 320px;
+  gap: 20px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 20px 40px;
+}
+
+@media (max-width: 1100px) {
+  .main-grid { grid-template-columns: 1fr; max-width: 700px; }
+}
+
+/* Panel card */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+.panel::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent-glow), var(--accent-flex));
+}
+
+.panel-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+}
+
+/* Gear sliders */
+.gear-group {
+  margin-bottom: 22px;
+}
+
+.gear-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.gear-label-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gear-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+}
+
+.gear-name {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.gear-value {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.8rem;
+  color: var(--accent-glow);
+  min-width: 24px;
+  text-align: right;
+}
+
+.gear-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--gear-track);
+  outline: none;
+  cursor: pointer;
+  transition: background 0.3s;
+}
+
+.gear-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  cursor: grab;
+  box-shadow: 0 0 10px rgba(0,0,0,0.4);
+  transition: transform 0.2s;
+}
+
+.gear-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+
+.gear-slider::-moz-range-thumb {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  cursor: grab;
+}
+
+.gear-slider.cost::-webkit-slider-thumb { background: var(--accent-cost); }
+.gear-slider.quality::-webkit-slider-thumb { background: var(--accent-quality); }
+.gear-slider.speed::-webkit-slider-thumb { background: var(--accent-speed); }
+.gear-slider.depend::-webkit-slider-thumb { background: var(--accent-depend); }
+.gear-slider.flex::-webkit-slider-thumb { background: var(--accent-flex); }
+
+.gear-slider.cost::-moz-range-thumb { background: var(--accent-cost); }
+.gear-slider.quality::-moz-range-thumb { background: var(--accent-quality); }
+.gear-slider.speed::-moz-range-thumb { background: var(--accent-speed); }
+.gear-slider.depend::-moz-range-thumb { background: var(--accent-depend); }
+.gear-slider.flex::-moz-range-thumb { background: var(--accent-flex); }
+
+/* Scenario info */
+.scenario-info {
+  margin-top: 20px;
+  padding: 14px;
+  background: var(--surface2);
+  border-radius: 8px;
+  border-left: 3px solid var(--accent-glow);
+}
+
+.scenario-info h4 {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--accent-glow);
+  margin-bottom: 6px;
+}
+
+.scenario-info p {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* Canvas center */
+.canvas-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+canvas#polarChart {
+  width: 100%;
+  max-width: 520px;
+  aspect-ratio: 1;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.legend-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+}
+
+/* 4Vs Panel */
+.v-card {
+  margin-bottom: 16px;
+  padding: 14px;
+  background: var(--surface2);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  transition: border-color 0.3s;
+}
+
+.v-card:hover { border-color: rgba(99,102,241,0.3); }
+
+.v-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.v-name {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.v-level {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.65rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.v-bar-track {
+  height: 6px;
+  background: var(--gear-track);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.v-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v-desc {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* Trade-off insight */
+.insight-box {
+  margin-top: 16px;
+  padding: 14px;
+  background: rgba(99,102,241,0.08);
+  border: 1px dashed rgba(99,102,241,0.3);
+  border-radius: 8px;
+}
+
+.insight-box h4 {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--accent-glow);
+  margin-bottom: 6px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.insight-box p {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* Comparison toggle */
+.compare-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.toggle-switch {
+  position: relative;
+  width: 40px; height: 22px;
+  background: var(--gear-track);
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background 0.3s;
+}
+
+.toggle-switch.on { background: var(--accent-glow); }
+
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.3s;
+}
+
+.toggle-switch.on::after { transform: translateX(18px); }
+
+.compare-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* Snapshot button */
+.snapshot-btn {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.7rem;
+  padding: 10px 20px;
+  border: 1px solid var(--accent-glow);
+  border-radius: 6px;
+  background: rgba(99,102,241,0.1);
+  color: var(--accent-glow);
+  cursor: pointer;
+  width: 100%;
+  margin-top: 10px;
+  transition: all 0.3s;
+  letter-spacing: 0.5px;
+}
+
+.snapshot-btn:hover {
+  background: rgba(99,102,241,0.2);
+  box-shadow: 0 0 20px rgba(99,102,241,0.15);
+}
+
+/* Reset button */
+.reset-btn {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.7rem;
+  padding: 10px 20px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  width: 100%;
+  margin-top: 8px;
+  transition: all 0.3s;
+  letter-spacing: 0.5px;
+}
+
+.reset-btn:hover { border-color: #ef4444; color: #ef4444; }
+
+/* Footer */
+footer {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 20px;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-family: 'Space Mono', monospace;
+  border-top: 1px solid var(--border);
+}
+
+footer a { color: var(--accent-glow); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚙ Operations Performance Polar Simulator</h1>
+  <p>Adjust the five performance objectives — observe the polar diagram & 4Vs impact in real-time</p>
+</header>
+
+<div class="scenario-bar" id="scenarioBar"></div>
+
+<div class="main-grid">
+  <!-- LEFT: Gear Controls -->
+  <div class="panel">
+    <div class="panel-title">⚙ Performance Objective Gears</div>
+
+    <div class="gear-group">
+      <div class="gear-label">
+        <div class="gear-label-left"><div class="gear-dot" style="background:var(--accent-cost)"></div><span class="gear-name">Cost</span></div>
+        <span class="gear-value" id="valCost">5</span>
+      </div>
+      <input type="range" min="1" max="10" value="5" class="gear-slider cost" id="sliderCost">
+    </div>
+
+    <div class="gear-group">
+      <div class="gear-label">
+        <div class="gear-label-left"><div class="gear-dot" style="background:var(--accent-quality)"></div><span class="gear-name">Quality</span></div>
+        <span class="gear-value" id="valQuality">5</span>
+      </div>
+      <input type="range" min="1" max="10" value="5" class="gear-slider quality" id="sliderQuality">
+    </div>
+
+    <div class="gear-group">
+      <div class="gear-label">
+        <div class="gear-label-left"><div class="gear-dot" style="background:var(--accent-speed)"></div><span class="gear-name">Speed</span></div>
+        <span class="gear-value" id="valSpeed">5</span>
+      </div>
+      <input type="range" min="1" max="10" value="5" class="gear-slider speed" id="sliderSpeed">
+    </div>
+
+    <div class="gear-group">
+      <div class="gear-label">
+        <div class="gear-label-left"><div class="gear-dot" style="background:var(--accent-depend)"></div><span class="gear-name">Dependability</span></div>
+        <span class="gear-value" id="valDepend">5</span>
+      </div>
+      <input type="range" min="1" max="10" value="5" class="gear-slider depend" id="sliderDepend">
+    </div>
+
+    <div class="gear-group">
+      <div class="gear-label">
+        <div class="gear-label-left"><div class="gear-dot" style="background:var(--accent-flex)"></div><span class="gear-name">Flexibility</span></div>
+        <span class="gear-value" id="valFlex">5</span>
+      </div>
+      <input type="range" min="1" max="10" value="5" class="gear-slider flex" id="sliderFlex">
+    </div>
+
+    <div class="compare-row">
+      <div class="toggle-switch" id="compareToggle" onclick="toggleCompare()"></div>
+      <span class="compare-label">Show industry benchmark</span>
+    </div>
+
+    <button class="snapshot-btn" onclick="takeSnapshot()">📸 Save Snapshot for Comparison</button>
+    <button class="reset-btn" onclick="resetAll()">↻ Reset All</button>
+
+    <div class="scenario-info" id="scenarioInfo">
+      <h4>📋 Active Scenario</h4>
+      <p>Select a scenario above or freely adjust the gears to explore trade-offs between the five performance objectives.</p>
+    </div>
+  </div>
+
+  <!-- CENTER: Polar Diagram -->
+  <div class="panel canvas-wrap">
+    <div class="panel-title" style="align-self:flex-start;">Polar Performance Diagram</div>
+    <canvas id="polarChart" width="520" height="520"></canvas>
+    <div class="chart-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent-glow)"></div>Current</div>
+      <div class="legend-item" id="legendBenchmark" style="display:none"><div class="legend-dot" style="background:rgba(255,255,255,0.3)"></div>Benchmark</div>
+      <div class="legend-item" id="legendSnapshot" style="display:none"><div class="legend-dot" style="background:rgba(236,72,153,0.4)"></div>Snapshot</div>
+    </div>
+  </div>
+
+  <!-- RIGHT: 4Vs Impact -->
+  <div class="panel">
+    <div class="panel-title">📊 Assumed 4Vs Impact</div>
+
+    <div class="v-card" id="vVolume">
+      <div class="v-header">
+        <span class="v-name" style="color:var(--vol)">Volume</span>
+        <span class="v-level" id="lvlVolume" style="background:rgba(245,158,11,0.15);color:var(--vol)">Medium</span>
+      </div>
+      <div class="v-bar-track"><div class="v-bar-fill" id="barVolume" style="width:50%;background:var(--vol)"></div></div>
+      <div class="v-desc" id="descVolume">Balanced volume — operations handle moderate throughput with standard processes.</div>
+    </div>
+
+    <div class="v-card" id="vVariety">
+      <div class="v-header">
+        <span class="v-name" style="color:var(--var)">Variety</span>
+        <span class="v-level" id="lvlVariety" style="background:rgba(16,185,129,0.15);color:var(--var)">Medium</span>
+      </div>
+      <div class="v-bar-track"><div class="v-bar-fill" id="barVariety" style="width:50%;background:var(--var)"></div></div>
+      <div class="v-desc" id="descVariety">Moderate product/service variety requiring some process flexibility.</div>
+    </div>
+
+    <div class="v-card" id="vVariation">
+      <div class="v-header">
+        <span class="v-name" style="color:var(--vari)">Variation in Demand</span>
+        <span class="v-level" id="lvlVariation" style="background:rgba(59,130,246,0.15);color:var(--vari)">Medium</span>
+      </div>
+      <div class="v-bar-track"><div class="v-bar-fill" id="barVariation" style="width:50%;background:var(--vari)"></div></div>
+      <div class="v-desc" id="descVariation">Demand is relatively stable with some seasonal fluctuation.</div>
+    </div>
+
+    <div class="v-card" id="vVisibility">
+      <div class="v-header">
+        <span class="v-name" style="color:var(--vis)">Visibility</span>
+        <span class="v-level" id="lvlVisibility" style="background:rgba(236,72,153,0.15);color:var(--vis)">Medium</span>
+      </div>
+      <div class="v-bar-track"><div class="v-bar-fill" id="barVisibility" style="width:50%;background:var(--vis)"></div></div>
+      <div class="v-desc" id="descVisibility">Moderate customer contact and visibility into the operation.</div>
+    </div>
+
+    <div class="insight-box" id="insightBox">
+      <h4>💡 Trade-off Insight</h4>
+      <p id="insightText">Adjust the gears to see how different configurations create trade-offs. High scores in all objectives simultaneously is rarely achievable — every operation must prioritise.</p>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Slack, Nigel & Brandon-Jones, Alistair — <em>Operations Management</em> · Built for Hult BBA Operations & Supply Chain Management · <a href="#">Prof. Nikhil</a>
+</footer>
+
+<script>
+// ── SCENARIOS ──
+const scenarios = [
+  {
+    id: 'custom', name: '🔧 Custom',
+    desc: 'Freely adjust all gears to explore trade-offs between the five performance objectives.',
+    values: null,
+    benchmark: [5,5,5,5,5]
+  },
+  {
+    id: 'fastfood', name: '🍔 Fast Food Chain',
+    desc: 'A McDonald\'s-style QSR operation: extreme speed & cost efficiency with standardised quality. Low variety, high volume, minimal visibility into kitchen ops.',
+    values: [9, 6, 9, 7, 3],
+    benchmark: [8, 7, 9, 8, 4]
+  },
+  {
+    id: 'luxury', name: '💎 Luxury Hotel',
+    desc: 'A Ritz-Carlton style operation: exceptional quality & flexibility with personalised service. High visibility, low volume, premium pricing means cost is secondary.',
+    values: [3, 10, 5, 8, 9],
+    benchmark: [4, 9, 6, 9, 8]
+  },
+  {
+    id: 'amazon', name: '📦 Amazon Warehouse',
+    desc: 'Fulfilment centre operations: speed and dependability are critical for next-day delivery. High volume, high variety, cost driven by scale.',
+    values: [8, 7, 10, 10, 6],
+    benchmark: [9, 7, 9, 9, 7]
+  },
+  {
+    id: 'hospital', name: '🏥 Emergency Room',
+    desc: 'A&E operations: quality (patient safety) and speed are non-negotiable. High variation in demand, full visibility, must be flexible for any case.',
+    values: [4, 10, 9, 8, 9],
+    benchmark: [5, 10, 8, 9, 8]
+  },
+  {
+    id: 'zara', name: '👗 Zara (Fast Fashion)',
+    desc: 'Fast fashion ops: extreme flexibility & speed-to-market with good-enough quality. High variety, volatile demand, vertically integrated for cost control.',
+    values: [7, 6, 9, 7, 10],
+    benchmark: [7, 6, 8, 7, 9]
+  },
+  {
+    id: 'tesla', name: '🚗 Tesla Gigafactory',
+    desc: 'EV manufacturing: high quality & dependability with increasing cost efficiency through scale. Growing volume, moderate variety across models.',
+    values: [6, 9, 6, 9, 5],
+    benchmark: [7, 9, 7, 8, 6]
+  }
+];
+
+// ── STATE ──
+let currentScenario = scenarios[0];
+let showBenchmark = false;
+let snapshotValues = null;
+const sliders = {
+  cost: document.getElementById('sliderCost'),
+  quality: document.getElementById('sliderQuality'),
+  speed: document.getElementById('sliderSpeed'),
+  depend: document.getElementById('sliderDepend'),
+  flex: document.getElementById('sliderFlex')
+};
+const vals = {
+  cost: document.getElementById('valCost'),
+  quality: document.getElementById('valQuality'),
+  speed: document.getElementById('valSpeed'),
+  depend: document.getElementById('valDepend'),
+  flex: document.getElementById('valFlex')
+};
+
+// ── INIT SCENARIO BUTTONS ──
+const bar = document.getElementById('scenarioBar');
+scenarios.forEach((s, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'scenario-btn' + (i === 0 ? ' active' : '');
+  btn.textContent = s.name;
+  btn.dataset.idx = i;
+  btn.onclick = () => selectScenario(i);
+  bar.appendChild(btn);
+});
+
+function selectScenario(idx) {
+  currentScenario = scenarios[idx];
+  document.querySelectorAll('.scenario-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+  if (currentScenario.values) {
+    sliders.cost.value = currentScenario.values[0];
+    sliders.quality.value = currentScenario.values[1];
+    sliders.speed.value = currentScenario.values[2];
+    sliders.depend.value = currentScenario.values[3];
+    sliders.flex.value = currentScenario.values[4];
+  }
+  document.getElementById('scenarioInfo').innerHTML = `<h4>📋 ${currentScenario.name}</h4><p>${currentScenario.desc}</p>`;
+  update();
+}
+
+// ── SLIDER EVENTS ──
+Object.keys(sliders).forEach(k => {
+  sliders[k].addEventListener('input', update);
+});
+
+// ── GET VALUES ──
+function getValues() {
+  return [+sliders.cost.value, +sliders.quality.value, +sliders.speed.value, +sliders.depend.value, +sliders.flex.value];
+}
+
+// ── UPDATE EVERYTHING ──
+function update() {
+  const v = getValues();
+  vals.cost.textContent = v[0];
+  vals.quality.textContent = v[1];
+  vals.speed.textContent = v[2];
+  vals.depend.textContent = v[3];
+  vals.flex.textContent = v[4];
+  drawPolar();
+  update4Vs(v);
+  updateInsight(v);
+}
+
+// ── DRAW POLAR DIAGRAM ──
+function drawPolar() {
+  const canvas = document.getElementById('polarChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const size = 520;
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  ctx.scale(dpr, dpr);
+
+  const cx = size / 2, cy = size / 2;
+  const maxR = size * 0.38;
+  const labels = ['Cost', 'Quality', 'Speed', 'Dependability', 'Flexibility'];
+  const colors = ['#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'];
+  const v = getValues();
+  const n = 5;
+  const angleStep = (2 * Math.PI) / n;
+  const startAngle = -Math.PI / 2;
+
+  ctx.clearRect(0, 0, size, size);
+
+  // Grid rings
+  for (let ring = 2; ring <= 10; ring += 2) {
+    const r = (ring / 10) * maxR;
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const a = startAngle + i * angleStep;
+      const x = cx + r * Math.cos(a);
+      const y = cy + r * Math.sin(a);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(100,116,139,0.15)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Ring number
+    ctx.fillStyle = 'rgba(100,116,139,0.35)';
+    ctx.font = '10px "Space Mono", monospace';
+    ctx.fillText(ring, cx + 4, cy - r + 12);
+  }
+
+  // Axis lines
+  for (let i = 0; i < n; i++) {
+    const a = startAngle + i * angleStep;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + maxR * Math.cos(a), cy + maxR * Math.sin(a));
+    ctx.strokeStyle = 'rgba(100,116,139,0.2)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Labels
+  for (let i = 0; i < n; i++) {
+    const a = startAngle + i * angleStep;
+    const labelR = maxR + 28;
+    const x = cx + labelR * Math.cos(a);
+    const y = cy + labelR * Math.sin(a);
+    ctx.fillStyle = colors[i];
+    ctx.font = 'bold 12px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labels[i], x, y);
+    // Value below
+    ctx.fillStyle = 'rgba(226,232,240,0.5)';
+    ctx.font = '10px "Space Mono", monospace';
+    ctx.fillText(v[i] + '/10', x, y + 14);
+  }
+
+  // Helper: draw polygon
+  function drawPolygon(values, fillColor, strokeColor, lineW) {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const a = startAngle + i * angleStep;
+      const r = (values[i] / 10) * maxR;
+      const x = cx + r * Math.cos(a);
+      const y = cy + r * Math.sin(a);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = lineW;
+    ctx.stroke();
+  }
+
+  // Snapshot
+  if (snapshotValues) {
+    drawPolygon(snapshotValues, 'rgba(236,72,153,0.08)', 'rgba(236,72,153,0.4)', 1.5);
+    document.getElementById('legendSnapshot').style.display = 'flex';
+  } else {
+    document.getElementById('legendSnapshot').style.display = 'none';
+  }
+
+  // Benchmark
+  if (showBenchmark && currentScenario.benchmark) {
+    drawPolygon(currentScenario.benchmark, 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.25)', 1.5);
+    document.getElementById('legendBenchmark').style.display = 'flex';
+  } else {
+    document.getElementById('legendBenchmark').style.display = 'none';
+  }
+
+  // Current values
+  drawPolygon(v, 'rgba(99,102,241,0.15)', 'rgba(99,102,241,0.8)', 2.5);
+
+  // Vertex dots
+  for (let i = 0; i < n; i++) {
+    const a = startAngle + i * angleStep;
+    const r = (v[i] / 10) * maxR;
+    const x = cx + r * Math.cos(a);
+    const y = cy + r * Math.sin(a);
+
+    // Glow
+    ctx.beginPath();
+    ctx.arc(x, y, 8, 0, 2 * Math.PI);
+    ctx.fillStyle = colors[i] + '30';
+    ctx.fill();
+
+    // Dot
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, 2 * Math.PI);
+    ctx.fillStyle = colors[i];
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+}
+
+// ── 4Vs LOGIC ──
+function update4Vs(v) {
+  const [cost, quality, speed, depend, flex] = v;
+
+  // Volume: driven by cost efficiency & speed, inversely by flexibility & quality premium
+  const volume = clamp(Math.round((cost * 0.35 + speed * 0.25 + depend * 0.2 - flex * 0.1 - quality * 0.05) * 10 + 10), 0, 100);
+
+  // Variety: driven by flexibility, inversely by cost & speed focus
+  const variety = clamp(Math.round((flex * 0.4 + quality * 0.15 - cost * 0.15 - speed * 0.05) * 10 + 15), 0, 100);
+
+  // Variation in demand: flexibility helps cope, dependability helps, cost focus hinders
+  const variation = clamp(Math.round((flex * 0.3 + speed * 0.2 + depend * 0.1 - cost * 0.2) * 10 + 20), 0, 100);
+
+  // Visibility: quality & dependability increase visibility; cost focus often means less
+  const visibility = clamp(Math.round((quality * 0.3 + depend * 0.2 + flex * 0.15 - cost * 0.1) * 10 + 10), 0, 100);
+
+  setVBar('Volume', volume, [
+    [0, 'Low', 'Low volume — batch/project operations, high unit costs, specialist processes.'],
+    [35, 'Medium', 'Moderate volume — some standardisation, balancing efficiency with variety.'],
+    [65, 'High', 'High volume — standardised, repeatable processes, economies of scale, capital-intensive.']
+  ], '--vol');
+
+  setVBar('Variety', variety, [
+    [0, 'Low', 'Low variety — standardised output, rigid processes, high efficiency.'],
+    [35, 'Medium', 'Moderate variety — some customisation within defined ranges.'],
+    [65, 'High', 'High variety — wide range of products/services, flexible processes, higher unit costs.']
+  ], '--var');
+
+  setVBar('Variation', variation, [
+    [0, 'Low', 'Stable demand — predictable capacity planning, efficient resource utilisation.'],
+    [35, 'Medium', 'Some fluctuation — capacity flex needed, moderate forecasting challenge.'],
+    [65, 'High', 'Highly variable demand — significant capacity management challenge, potential waste or stockouts.']
+  ], '--vari');
+
+  setVBar('Visibility', visibility, [
+    [0, 'Low', 'Back-office operation — customer doesn\'t see the process, efficiency-focused.'],
+    [35, 'Medium', 'Mixed visibility — some customer touchpoints but core process is hidden.'],
+    [65, 'High', 'High contact service — customer experiences the operation directly, perception matters.']
+  ], '--vis');
+}
+
+function setVBar(name, pct, thresholds, varName) {
+  const bar = document.getElementById('bar' + name);
+  const lvl = document.getElementById('lvl' + name);
+  const desc = document.getElementById('desc' + name);
+  bar.style.width = pct + '%';
+
+  let t = thresholds[0];
+  for (const th of thresholds) { if (pct >= th[0]) t = th; }
+  lvl.textContent = t[1];
+  desc.textContent = t[2];
+}
+
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+// ── INSIGHT ENGINE ──
+function updateInsight(v) {
+  const [cost, quality, speed, depend, flex] = v;
+  const sum = cost + quality + speed + depend + flex;
+  const max = Math.max(...v);
+  const min = Math.min(...v);
+  const spread = max - min;
+  const names = ['Cost', 'Quality', 'Speed', 'Dependability', 'Flexibility'];
+  const maxName = names[v.indexOf(max)];
+  const minName = names[v.indexOf(min)];
+
+  let text = '';
+
+  if (sum >= 42) {
+    text = `⚠️ Total score is ${sum}/50 — this is likely unrealistic. Real operations face trade-offs. Consider: can you genuinely achieve ${maxName} = ${max} while maintaining everything else this high? Resource constraints force prioritisation.`;
+  } else if (spread <= 2) {
+    text = `Your configuration is very balanced (spread: ${spread}). This suggests a "middle of the road" operation. Slack & Brandon-Jones warn this can mean being "stuck in the middle" — not excelling at anything. Consider what your order-winning criteria should be.`;
+  } else if (cost >= 8 && quality >= 8) {
+    text = `High Cost efficiency + High Quality is the classic "sand cone" aspiration. Quality improvements reduce waste, rework and warranty costs — but achieving both at the top is extremely resource-intensive. Toyota is the textbook example.`;
+  } else if (speed >= 8 && depend >= 8) {
+    text = `Speed + Dependability is a powerful combination — you deliver fast AND reliably. This drives customer confidence and reduces the need for safety stock. Think Amazon Prime: fast and dependable builds massive trust.`;
+  } else if (flex >= 8 && cost <= 4) {
+    text = `High Flexibility with low Cost efficiency is typical of custom/project operations (e.g., bespoke tailoring, consulting). Customers pay a premium for customisation. The 4Vs will show high variety, low volume.`;
+  } else if (cost >= 8 && flex <= 3) {
+    text = `Strong Cost focus with low Flexibility = classic high-volume, standardised operations (e.g., Ryanair, assembly lines). Efficiency comes from repeatability. Trade-off: you sacrifice the ability to respond to unique customer needs.`;
+  } else {
+    text = `Your strongest objective is ${maxName} (${max}/10) and weakest is ${minName} (${min}/10). This ${spread >= 5 ? 'significant' : 'moderate'} trade-off is typical of real operations. Consider: is ${minName} an order qualifier (minimum acceptable) or can you afford to deprioritise it?`;
+  }
+
+  document.getElementById('insightText').textContent = text;
+}
+
+// ── COMPARE TOGGLE ──
+function toggleCompare() {
+  showBenchmark = !showBenchmark;
+  document.getElementById('compareToggle').classList.toggle('on', showBenchmark);
+  drawPolar();
+}
+
+// ── SNAPSHOT ──
+function takeSnapshot() {
+  snapshotValues = getValues();
+  drawPolar();
+}
+
+// ── RESET ──
+function resetAll() {
+  snapshotValues = null;
+  showBenchmark = false;
+  document.getElementById('compareToggle').classList.remove('on');
+  selectScenario(0);
+  sliders.cost.value = 5;
+  sliders.quality.value = 5;
+  sliders.speed.value = 5;
+  sliders.depend.value = 5;
+  sliders.flex.value = 5;
+  update();
+}
+
+// ── INIT ──
+update();
+</script>
+</body>
+</html>
